@@ -1,0 +1,3016 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Sorteio interativo, criptografado e sem servidor de Amigo da Onça entre Anna, Luana, Lara e Caio com PIN individual e raspadinha secreta." />
+  <meta name="theme-color" content="#0d0e11" />
+  <title>Amigo da Onça — Sorteio Secreto</title>
+  <style>
+    :root {
+      --bg-page: #0d0e11;
+      --bg-surface: #15171c;
+      --bg-elevated: #1c1f26;
+      --bg-hover: #242833;
+      --bg-input: #101216;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text-primary: #f4f5f7;
+      --text-secondary: #9ba1ae;
+      --text-muted: #69707e;
+      --amber: #ff9f1c;
+      --amber-light: #ffb74d;
+      --amber-deep: #d97a00;
+      --amber-tint: rgba(255, 159, 28, 0.13);
+      --amber-border: rgba(255, 159, 28, 0.35);
+      --emerald: #10b981;
+      --emerald-light: #34d399;
+      --emerald-tint: rgba(16, 185, 129, 0.13);
+      --emerald-border: rgba(16, 185, 129, 0.35);
+      --danger: #f43f5e;
+      --danger-light: #fb7185;
+      --danger-tint: rgba(244, 63, 94, 0.14);
+      --danger-border: rgba(244, 63, 94, 0.42);
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-panel: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      --shadow-btn: 0 8px 22px rgba(255, 159, 28, 0.24);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --transition-fast: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(640px 320px at 50% -80px, rgba(255, 159, 28, 0.11), transparent 70%),
+        radial-gradient(480px 300px at 100% 100%, rgba(16, 185, 129, 0.05), transparent 70%);
+      padding: max(20px, env(safe-area-inset-top)) 16px max(36px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 472px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .app-header {
+      text-align: center;
+      padding: 6px 4px 2px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #22252e, #15171c);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      font-size: 26px;
+      margin-bottom: 12px;
+      user-select: none;
+    }
+
+    .app-header h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 750;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+
+    .app-header p {
+      margin: 6px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .status-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 550;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+    }
+
+    .status-strip.is-active {
+      background: var(--emerald-tint);
+      border-color: var(--emerald-border);
+      color: var(--emerald-light);
+    }
+
+    .status-strip.is-admin {
+      background: var(--amber-tint);
+      border-color: var(--amber-border);
+      color: var(--amber-light);
+    }
+
+    .status-strip.is-error {
+      background: var(--danger-tint);
+      border-color: var(--danger-border);
+      color: var(--danger-light);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Segmented Tabs (apenas visível no modo exclusivo da organizadora) */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+
+    .tab-bar[hidden] {
+      display: none !important;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 11px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.035);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--bg-elevated);
+      color: var(--amber);
+      border-color: var(--amber-border);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .tab-btn:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    .panel {
+      background: linear-gradient(180deg, #171920 0%, #13151a 100%);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px 18px;
+      box-shadow: var(--shadow-panel);
+      animation: panelFade 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .panel[hidden] {
+      display: none !important;
+    }
+
+    @keyframes panelFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .section-subtitle {
+      margin: 5px 0 0;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+    }
+
+    /* Participant Cards Grid */
+    .participants-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .participant-card {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: linear-gradient(160deg, #1e212a 0%, #171920 100%);
+      border-radius: var(--radius-md);
+      padding: 18px 14px;
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: transform var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .participant-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--amber-border);
+      background: linear-gradient(160deg, #242834 0%, #1a1d26 100%);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .participant-card:active {
+      transform: scale(0.98);
+    }
+
+    .avatar-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      font-weight: 750;
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: var(--amber);
+      transition: transform var(--transition-fast), background var(--transition-fast);
+    }
+
+    .participant-card:hover .avatar-badge {
+      transform: scale(1.06);
+      background: rgba(255, 159, 28, 0.2);
+    }
+
+    .participant-name {
+      font-size: 1.02rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .participant-cta {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      transition: color var(--transition-fast);
+    }
+
+    .participant-card:hover .participant-cta {
+      color: var(--amber-light);
+    }
+
+    /* Empty / Invalid State */
+    .empty-state {
+      text-align: center;
+      padding: 18px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .empty-state h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 0.87rem;
+      color: var(--text-secondary);
+      max-width: 340px;
+    }
+
+    .paste-box {
+      width: 100%;
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .paste-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .text-input {
+      width: 100%;
+      min-width: 0;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 11px 13px;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .text-input:focus {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px rgba(255, 159, 28, 0.16);
+      outline: none;
+    }
+
+    /* PIN Step */
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .back-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
+    }
+
+    .back-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .selected-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px 5px 6px;
+      border-radius: 999px;
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-light);
+      font-size: 0.84rem;
+      font-weight: 650;
+    }
+
+    .selected-chip-initial {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--amber);
+      color: #111;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .pin-prompt {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .pin-inputs-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin: 0 auto 14px;
+    }
+
+    .pin-inputs-row.shake,
+    .shake {
+      animation: shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    @keyframes shake {
+      10%, 90% { transform: translateX(-3px); }
+      20%, 80% { transform: translateX(5px); }
+      30%, 50%, 70% { transform: translateX(-7px); }
+      40%, 60% { transform: translateX(7px); }
+    }
+
+    .pin-digit {
+      width: 58px;
+      height: 64px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      caret-color: var(--amber);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+    }
+
+    .pin-digit:focus {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px rgba(255, 159, 28, 0.18);
+      outline: none;
+    }
+
+    .pin-digit.has-error {
+      border-color: var(--danger);
+      background: rgba(244, 63, 94, 0.08);
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+    }
+
+    .pin-tools {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .ghost-toggle {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 550;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: color var(--transition-fast), background var(--transition-fast);
+    }
+
+    .ghost-toggle:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .alert-box {
+      border-radius: var(--radius-sm);
+      padding: 11px 13px;
+      font-size: 0.85rem;
+      font-weight: 550;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin-bottom: 14px;
+      animation: panelFade 180ms ease-out;
+    }
+
+    .alert-box[hidden] {
+      display: none !important;
+    }
+
+    .alert-box.error {
+      background: var(--danger-tint);
+      border: 1px solid var(--danger-border);
+      color: #ffd0d8;
+    }
+
+    .alert-box.success {
+      background: var(--emerald-tint);
+      border: 1px solid var(--emerald-border);
+      color: #c8f9e5;
+    }
+
+    .alert-box.info {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .alert-box.warn {
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: #ffe2b8;
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 650;
+      padding: 13px 16px;
+      min-height: 48px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      transition: transform var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--amber) 0%, #f08a00 100%);
+      color: #12100c;
+      box-shadow: var(--shadow-btn);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, var(--amber-light) 0%, var(--amber) 100%);
+      box-shadow: 0 10px 26px rgba(255, 159, 28, 0.34);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, var(--emerald) 0%, #059669 100%);
+      color: #062118;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background: linear-gradient(135deg, var(--emerald-light) 0%, var(--emerald) 100%);
+    }
+
+    .btn-panic {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: var(--danger-border);
+      color: #ffb3c0;
+    }
+
+    .btn-panic:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.24);
+      color: #fff;
+      border-color: var(--danger);
+    }
+
+    .btn-sm {
+      width: auto;
+      min-height: 36px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      border-radius: var(--radius-sm);
+    }
+
+    /* 3D Flip Card + Scratch Canvas */
+    .reveal-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .reveal-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scratch-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 72px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--emerald));
+      border-radius: 999px;
+      transition: width 120ms linear;
+    }
+
+    .flip-scene {
+      width: 100%;
+      perspective: 1200px;
+    }
+
+    .flip-card {
+      position: relative;
+      width: 100%;
+      height: 236px;
+      transform-style: preserve-3d;
+      transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .flip-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+    }
+
+    .card-face-back {
+      background: linear-gradient(145deg, #21242e 0%, #14161c 100%);
+      border: 1px solid var(--amber-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 20px;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .seal-emblem {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: var(--amber-tint);
+      border: 1.5px solid var(--amber-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+    }
+
+    .seal-label {
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .card-face-front {
+      transform: rotateY(180deg);
+      background: radial-gradient(circle at 50% 35%, #232018 0%, #15171d 72%);
+      border: 1px solid var(--amber-border);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .secret-underlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .secret-kicker {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .secret-target-name {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--amber);
+      line-height: 1.1;
+      text-shadow: 0 6px 24px rgba(255, 159, 28, 0.25);
+      min-height: 44px;
+    }
+
+    .secret-tagline {
+      margin-top: 4px;
+      font-size: 0.84rem;
+      color: var(--emerald-light);
+      font-weight: 550;
+      opacity: 0.92;
+    }
+
+    #scratch-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+      border-radius: 17px;
+      transition: opacity 550ms ease;
+    }
+
+    #scratch-canvas.is-revealed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scratch-hint {
+      text-align: center;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      min-height: 22px;
+      transition: color var(--transition-fast);
+    }
+
+    .scratch-hint.is-done {
+      color: var(--emerald-light);
+      font-weight: 600;
+    }
+
+    /* Organizer Panel */
+    .org-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .org-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: var(--amber-light);
+      white-space: nowrap;
+    }
+
+    .vault-gate {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .password-box {
+      background: var(--bg-elevated);
+      border: 1px solid var(--amber-border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .password-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--amber-light);
+    }
+
+    .password-box-hint {
+      font-size: 0.77rem;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .org-pin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 14px 0 16px;
+    }
+
+    .org-pin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      transition: border-color var(--transition-fast);
+    }
+
+    .org-pin-row:focus-within {
+      border-color: var(--amber-border);
+    }
+
+    .org-pin-row.is-invalid {
+      border-color: var(--danger);
+      background: rgba(244, 63, 94, 0.06);
+    }
+
+    .org-person {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .mini-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: var(--amber);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 750;
+      font-size: 0.92rem;
+      flex-shrink: 0;
+    }
+
+    .org-person-name {
+      font-weight: 650;
+      font-size: 0.96rem;
+      color: var(--text-primary);
+    }
+
+    .org-person-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .org-pin-input {
+      width: 108px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      padding: 9px 8px 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--amber-light);
+      font-variant-numeric: tabular-nums;
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .org-pin-input:focus {
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px rgba(255, 159, 28, 0.16);
+      outline: none;
+    }
+
+    .org-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .share-section {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: panelFade 260ms ease-out;
+    }
+
+    .share-section[hidden] {
+      display: none !important;
+    }
+
+    .magic-link-box {
+      background: var(--bg-input);
+      border: 1px solid var(--emerald-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .magic-link-box.is-private {
+      border-color: var(--amber-border);
+    }
+
+    .magic-link-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 650;
+      color: var(--emerald-light);
+    }
+
+    .magic-link-box.is-private .magic-link-label {
+      color: var(--amber-light);
+    }
+
+    .magic-link-preview {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      max-height: 58px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dm-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dm-header h3 {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .dm-counter {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dm-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      transition: border-color var(--transition-fast);
+    }
+
+    .dm-card.is-copied {
+      border-color: var(--emerald-border);
+      background: rgba(16, 185, 129, 0.06);
+    }
+
+    .dm-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .dm-name {
+      font-weight: 650;
+      font-size: 0.92rem;
+    }
+
+    .dm-pin {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--amber);
+      letter-spacing: 0.12em;
+    }
+
+    .copy-pill {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.79rem;
+      font-weight: 600;
+      padding: 8px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .copy-pill:hover {
+      border-color: var(--amber-border);
+      color: var(--amber-light);
+    }
+
+    .copy-pill.copied {
+      background: var(--emerald-tint);
+      border-color: var(--emerald-border);
+      color: var(--emerald-light);
+    }
+
+    .app-footer {
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      padding: 2px 8px 8px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 16px);
+      background: #1f232c;
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      padding: 11px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1000;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast.is-success {
+      border-color: var(--emerald-border);
+      color: var(--emerald-light);
+    }
+
+    .toast.is-error {
+      border-color: var(--danger-border);
+      color: var(--danger-light);
+    }
+
+    @media (max-width: 370px) {
+      .panel {
+        padding: 18px 14px;
+      }
+      .pin-digit {
+        width: 50px;
+        height: 58px;
+        font-size: 1.4rem;
+      }
+      .pin-inputs-row {
+        gap: 8px;
+      }
+      .tab-btn {
+        font-size: 0.8rem;
+        padding: 10px 6px;
+      }
+      .secret-target-name {
+        font-size: 2.1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <main class="app-shell">
+    <header class="app-header">
+      <div class="brand-mark" aria-hidden="true">🐆</div>
+      <h1>Amigo da Onça</h1>
+      <p>Anna • Luana • Lara • Caio</p>
+      <div id="draw-status-strip" class="status-strip" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="draw-status-text">Carregando...</span>
+      </div>
+    </header>
+
+    <!-- Barra de abas aparece SOMENTE no modo exclusivo da organizadora (?admin=1 ou ?o=...) -->
+    <nav id="tab-bar" class="tab-bar" role="tablist" aria-label="Modos do sorteio" hidden>
+      <button
+        id="tab-reveal"
+        class="tab-btn"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-reveal"
+      >
+        <span aria-hidden="true">🔍</span>
+        <span>Revelar Meu Amigo</span>
+      </button>
+      <button
+        id="tab-organizer"
+        class="tab-btn"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-organizer"
+      >
+        <span aria-hidden="true">⚙️</span>
+        <span>Organizador</span>
+      </button>
+    </nav>
+
+    <!-- ABA 1: REVELAR MEU AMIGO (Única tela visível para participantes no link do WhatsApp) -->
+    <section id="panel-reveal" class="panel" role="tabpanel" aria-labelledby="tab-reveal">
+      <!-- Estado sem sorteio / link inválido -->
+      <div id="reveal-empty-view" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">🔐</div>
+        <h2 id="empty-title">Link do sorteio necessário</h2>
+        <p id="empty-description">
+          Acesse usando o Link Mágico enviado no grupo do WhatsApp para revelar o seu Amigo da Onça.
+        </p>
+
+        <div class="paste-box">
+          <label class="field-label" for="manual-link-input">Recebeu o Link Mágico? Cole aqui:</label>
+          <div class="paste-row">
+            <input
+              id="manual-link-input"
+              class="text-input"
+              type="text"
+              placeholder="Cole a URL com ?s=..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button id="btn-load-manual" class="btn btn-secondary btn-sm" type="button">Abrir</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Etapa 1: Seleção de Participante -->
+      <div id="reveal-select-view" hidden>
+        <h2 class="section-title">Quem é você?</h2>
+        <p class="section-subtitle">
+          Selecione seu nome e digite seu PIN secreto de 4 dígitos. Cada envelope é criptografado individualmente.
+        </p>
+        <div id="participant-cards" class="participants-grid" role="group" aria-label="Lista de participantes"></div>
+      </div>
+
+      <!-- Etapa 2: Entrada de PIN -->
+      <div id="reveal-pin-view" hidden>
+        <div class="step-header">
+          <button id="btn-back-to-names" class="back-btn" type="button">← Trocar nome</button>
+          <div class="selected-chip">
+            <span id="pin-chip-initial" class="selected-chip-initial">A</span>
+            <span id="pin-chip-name">Anna</span>
+          </div>
+        </div>
+
+        <div class="pin-prompt">
+          <h2 class="section-title">Digite seu PIN de 4 dígitos</h2>
+          <p class="section-subtitle">
+            Somente o PIN de <strong id="pin-prompt-name">Anna</strong> consegue descriptografar este envelope.
+          </p>
+        </div>
+
+        <form id="pin-form" novalidate autocomplete="off">
+          <div id="pin-inputs-row" class="pin-inputs-row" role="group" aria-label="PIN de 4 dígitos">
+            <input id="pin-0" class="pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Primeiro dígito do PIN" autocomplete="off" />
+            <input id="pin-1" class="pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Segundo dígito do PIN" autocomplete="off" />
+            <input id="pin-2" class="pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Terceiro dígito do PIN" autocomplete="off" />
+            <input id="pin-3" class="pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Quarto dígito do PIN" autocomplete="off" />
+          </div>
+
+          <div class="pin-tools">
+            <button id="btn-toggle-pin-visibility" class="ghost-toggle" type="button" aria-pressed="false">
+              👁️ Mostrar dígitos
+            </button>
+          </div>
+
+          <div id="pin-error-box" class="alert-box error" role="alert" hidden>
+            <span aria-hidden="true">🚫</span>
+            <span id="pin-error-text">PIN incorreto! Acesso negado.</span>
+          </div>
+
+          <button id="btn-unlock-pin" class="btn btn-primary" type="submit">
+            🔓 Desbloquear Meu Envelope
+          </button>
+        </form>
+      </div>
+
+      <!-- Etapa 3: Carta Virando + Raspadinha -->
+      <div id="reveal-scratch-view" class="reveal-stage" hidden>
+        <div class="reveal-meta">
+          <div class="selected-chip">
+            <span id="scratch-chip-initial" class="selected-chip-initial">A</span>
+            <span>Envelope de <strong id="scratch-chip-name">Anna</strong></span>
+          </div>
+          <div class="scratch-progress-wrap" aria-live="polite">
+            <span id="scratch-percent-label">0%</span>
+            <div class="progress-track" aria-hidden="true">
+              <div id="scratch-progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flip-scene">
+          <div id="flip-card" class="flip-card">
+            <div class="card-face card-face-back" aria-hidden="true">
+              <div class="seal-emblem">🐆</div>
+              <div class="seal-label">Envelope Secreto</div>
+              <div style="font-size: 0.85rem; color: var(--text-secondary);">Abrindo raspadinha dourada...</div>
+            </div>
+
+            <div class="card-face card-face-front">
+              <div class="secret-underlay">
+                <span class="secret-kicker">Seu Amigo da Onça é</span>
+                <div id="secret-target-name" class="secret-target-name" aria-live="polite"></div>
+                <span id="secret-tagline" class="secret-tagline">Shhh! Guarde este segredo 🐆</span>
+              </div>
+              <canvas id="scratch-canvas" aria-label="Área da raspadinha: passe o dedo ou mouse para revelar"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="scratch-hint" class="scratch-hint">
+          ✨ Passe o dedo ou o mouse sobre a película dourada para raspar
+        </div>
+
+        <button id="btn-panic-hide" class="btn btn-panic" type="button">
+          🙈 Esconder Agora
+        </button>
+      </div>
+    </section>
+
+    <!-- ABA 2: ORGANIZADOR (EXCLUSIVO PARA A ORGANIZADORA) -->
+    <section id="panel-organizer" class="panel" role="tabpanel" aria-labelledby="tab-organizer" hidden>
+      <!-- Tela de desbloqueio do Cofre da Organizadora (quando já existe cofre salvo ou ?o=...) -->
+      <div id="org-vault-lock-view" hidden>
+        <div class="org-header-row">
+          <h2 class="section-title">Cofre da Organizadora</h2>
+          <span class="org-badge">🔒 Protegido</span>
+        </div>
+        <p class="section-subtitle">
+          Digite sua <strong>Senha da Organizadora</strong> para acessar os PINs dos participantes e os links do sorteio.
+        </p>
+
+        <form id="org-unlock-form" class="vault-gate" novalidate autocomplete="off">
+          <div>
+            <label class="field-label" for="org-unlock-password">Sua Senha da Organizadora</label>
+            <input
+              id="org-unlock-password"
+              class="text-input"
+              type="password"
+              placeholder="Digite sua senha secreta..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div id="org-unlock-error" class="alert-box error" role="alert" hidden>
+            <span aria-hidden="true">🚫</span>
+            <span id="org-unlock-error-text">Senha incorreta! Acesso exclusivo da organizadora.</span>
+          </div>
+
+          <button id="btn-unlock-vault" class="btn btn-primary" type="submit">
+            🔓 Destrancar Cofre de PINs
+          </button>
+        </form>
+      </div>
+
+      <!-- Tela de configuração / painel destrancado da Organizadora -->
+      <div id="org-workspace-view" hidden>
+        <div class="org-header-row">
+          <h2 class="section-title">Painel da Organizadora</h2>
+          <span class="org-badge">🛡️ Acesso Exclusivo</span>
+        </div>
+        <p class="section-subtitle">
+          Os pares sorteados ficam ocultos até de você, e cada envelope no link do WhatsApp é criptografado com o PIN de cada participante.
+        </p>
+
+        <div id="org-setup-block">
+          <div class="password-box">
+            <div class="password-box-head">
+              <span>🔑 Sua Senha da Organizadora</span>
+            </div>
+            <p class="password-box-hint">
+              Crie uma senha só sua (mín. 4 caracteres). Ela tranca o acesso aos PINs para que somente você possa consultá-los depois.
+            </p>
+            <input
+              id="org-master-password"
+              class="text-input"
+              type="password"
+              placeholder="Ex: minhaSenha2026"
+              autocomplete="new-password"
+            />
+          </div>
+
+          <div id="org-pin-list" class="org-pin-list"></div>
+
+          <div id="org-error-box" class="alert-box error" role="alert" hidden>
+            <span aria-hidden="true">⚠️</span>
+            <span id="org-error-text">Preencha todos os campos corretamente.</span>
+          </div>
+
+          <div class="org-actions">
+            <button id="btn-random-pins" class="btn btn-secondary" type="button">
+              🎲 Gerar PINs Aleatórios
+            </button>
+            <button id="btn-generate-draw" class="btn btn-primary" type="button">
+              ✨ Gerar Sorteio Criptografado e Links
+            </button>
+          </div>
+        </div>
+
+        <!-- Resultado gerado (Links + PINs individuais) -->
+        <div id="org-share-section" class="share-section" hidden>
+          <div class="alert-box success" style="margin-bottom: 0;">
+            <span aria-hidden="true">✅</span>
+            <span>Sorteio pronto! Os envelopes estão criptografados em AES-256 — ninguém pode ver o PIN ou o amigo dos outros.</span>
+          </div>
+
+          <!-- Link público para o grupo do WhatsApp -->
+          <div class="magic-link-box">
+            <div class="magic-link-label">
+              <span>💬 Link do Grupo (WhatsApp)</span>
+              <span>Só modo participante</span>
+            </div>
+            <div id="magic-link-preview" class="magic-link-preview"></div>
+            <button id="btn-copy-magic-link" class="btn btn-emerald" type="button">
+              📋 Copiar Link do Sorteio (Grupo)
+            </button>
+          </div>
+
+          <!-- Link privado da organizadora (cofre criptografado dos PINs) -->
+          <div class="magic-link-box is-private">
+            <div class="magic-link-label">
+              <span>🔐 Seu Link Privado (Cofre de PINs)</span>
+              <span>NÃO mande no grupo</span>
+            </div>
+            <p class="password-box-hint" style="margin: 0;">
+              Salve este link com você (ex: nas suas mensagens salvas). Só abre com a sua Senha da Organizadora caso alguém esqueça o PIN.
+            </p>
+            <button id="btn-copy-vault-link" class="btn btn-secondary" type="button">
+              🔐 Copiar Meu Link Privado da Organizadora
+            </button>
+          </div>
+
+          <!-- Envio individual no privado -->
+          <div class="dm-header">
+            <h3>📨 Enviar no privado (Nome + PIN)</h3>
+            <span id="dm-copied-counter" class="dm-counter">0/4 copiados</span>
+          </div>
+
+          <div id="dm-list" class="dm-list"></div>
+
+          <div class="org-actions" style="margin-top: 4px;">
+            <button id="btn-test-reveal" class="btn btn-secondary" type="button">
+              🔍 Testar na Aba Revelar
+            </button>
+            <button id="btn-lock-organizer" class="btn btn-panic" type="button">
+              🔒 Trancar Painel de PINs Agora
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="app-footer" id="app-footer-text">
+      Envelopes criptografados • Sem servidor • Privacidade garantida
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const PARTICIPANTS = ['Anna', 'Luana', 'Lara', 'Caio'];
+      const STORAGE_VAULT_KEY = 'amigo_da_onca_organizer_vault_v2';
+      const PBKDF2_ITERATIONS = 120000;
+
+      // App State
+      let isOrganizerRoute = false;    // true apenas em ?admin=1, ?o=..., ou preview local
+      let activeGroupPayload = null;   // { v: 2|3, salt, enc: { Anna: {iv, ct}, ... } }
+      let activeGroupEncoded = '';     // string do parâmetro ?s=
+      let lockedVaultEncoded = '';     // string do cofre criptografado (?o= ou localStorage)
+      let unlockedOrganizerPins = null;
+      let selectedParticipant = null;
+      let copiedParticipants = new Set();
+      let pinVisible = false;
+
+      // Proteção anti-força-bruta no PIN
+      let failedPinAttempts = 0;
+      let pinCooldownUntil = 0;
+      let cooldownInterval = null;
+
+      // Scratch Card State
+      let scratchCtx = null;
+      let scratchWidth = 0;
+      let scratchHeight = 0;
+      let isDrawing = false;
+      let lastPoint = null;
+      let scratchRevealed = false;
+      let lastCheckTime = 0;
+      let flipTimer = null;
+
+      // Confetti & Toast State
+      let confettiAnimId = null;
+      let confettiParticles = [];
+      let toastTimer = null;
+
+      // DOM Elements
+      const els = {
+        statusStrip: document.getElementById('draw-status-strip'),
+        statusText: document.getElementById('draw-status-text'),
+
+        tabBar: document.getElementById('tab-bar'),
+        tabReveal: document.getElementById('tab-reveal'),
+        tabOrganizer: document.getElementById('tab-organizer'),
+        panelReveal: document.getElementById('panel-reveal'),
+        panelOrganizer: document.getElementById('panel-organizer'),
+
+        // Reveal views
+        revealEmptyView: document.getElementById('reveal-empty-view'),
+        emptyTitle: document.getElementById('empty-title'),
+        emptyDescription: document.getElementById('empty-description'),
+        manualLinkInput: document.getElementById('manual-link-input'),
+        btnLoadManual: document.getElementById('btn-load-manual'),
+
+        revealSelectView: document.getElementById('reveal-select-view'),
+        participantCards: document.getElementById('participant-cards'),
+
+        revealPinView: document.getElementById('reveal-pin-view'),
+        btnBackToNames: document.getElementById('btn-back-to-names'),
+        pinChipInitial: document.getElementById('pin-chip-initial'),
+        pinChipName: document.getElementById('pin-chip-name'),
+        pinPromptName: document.getElementById('pin-prompt-name'),
+        pinForm: document.getElementById('pin-form'),
+        pinInputsRow: document.getElementById('pin-inputs-row'),
+        pinDigits: [0, 1, 2, 3].map((i) => document.getElementById(`pin-${i}`)),
+        btnTogglePinVisibility: document.getElementById('btn-toggle-pin-visibility'),
+        pinErrorBox: document.getElementById('pin-error-box'),
+        pinErrorText: document.getElementById('pin-error-text'),
+        btnUnlockPin: document.getElementById('btn-unlock-pin'),
+
+        revealScratchView: document.getElementById('reveal-scratch-view'),
+        scratchChipInitial: document.getElementById('scratch-chip-initial'),
+        scratchChipName: document.getElementById('scratch-chip-name'),
+        scratchPercentLabel: document.getElementById('scratch-percent-label'),
+        scratchProgressFill: document.getElementById('scratch-progress-fill'),
+        flipCard: document.getElementById('flip-card'),
+        secretTargetName: document.getElementById('secret-target-name'),
+        scratchCanvas: document.getElementById('scratch-canvas'),
+        scratchHint: document.getElementById('scratch-hint'),
+        btnPanicHide: document.getElementById('btn-panic-hide'),
+
+        // Organizer views
+        orgVaultLockView: document.getElementById('org-vault-lock-view'),
+        orgUnlockForm: document.getElementById('org-unlock-form'),
+        orgUnlockPassword: document.getElementById('org-unlock-password'),
+        orgUnlockError: document.getElementById('org-unlock-error'),
+        orgUnlockErrorText: document.getElementById('org-unlock-error-text'),
+        btnUnlockVault: document.getElementById('btn-unlock-vault'),
+
+        orgWorkspaceView: document.getElementById('org-workspace-view'),
+        orgMasterPassword: document.getElementById('org-master-password'),
+        orgPinList: document.getElementById('org-pin-list'),
+        orgErrorBox: document.getElementById('org-error-box'),
+        orgErrorText: document.getElementById('org-error-text'),
+        btnRandomPins: document.getElementById('btn-random-pins'),
+        btnGenerateDraw: document.getElementById('btn-generate-draw'),
+        orgShareSection: document.getElementById('org-share-section'),
+        magicLinkPreview: document.getElementById('magic-link-preview'),
+        btnCopyMagicLink: document.getElementById('btn-copy-magic-link'),
+        btnCopyVaultLink: document.getElementById('btn-copy-vault-link'),
+        dmCopiedCounter: document.getElementById('dm-copied-counter'),
+        dmList: document.getElementById('dm-list'),
+        btnTestReveal: document.getElementById('btn-test-reveal'),
+        btnLockOrganizer: document.getElementById('btn-lock-organizer'),
+
+        confettiCanvas: document.getElementById('confetti-canvas'),
+        toast: document.getElementById('toast'),
+      };
+
+      // =========================================================
+      // Base64url & Byte Utilities
+      // =========================================================
+      function bytesToBase64Url(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function base64UrlToBytes(str) {
+        const normalized = str.trim().replace(/-/g, '+').replace(/_/g, '/');
+        const padding = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+        const binary = atob(normalized + padding);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function encodeJsonBase64Url(obj) {
+        return bytesToBase64Url(new TextEncoder().encode(JSON.stringify(obj)));
+      }
+
+      function decodeJsonBase64Url(str) {
+        if (!str || typeof str !== 'string') return null;
+        try {
+          const bytes = base64UrlToBytes(str);
+          return JSON.parse(new TextDecoder().decode(bytes));
+        } catch {
+          return null;
+        }
+      }
+
+      function getRandomBytes(length) {
+        const bytes = new Uint8Array(length);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(bytes);
+        } else {
+          for (let i = 0; i < length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        }
+        return bytes;
+      }
+
+      function secureRandomInt(maxExclusive) {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+          const buf = new Uint32Array(1);
+          let val;
+          do {
+            window.crypto.getRandomValues(buf);
+            val = buf[0];
+          } while (val >= limit);
+          return val % maxExclusive;
+        }
+        return Math.floor(Math.random() * maxExclusive);
+      }
+
+      function generateRandomPin() {
+        let pin;
+        do {
+          pin = String(secureRandomInt(10000)).padStart(4, '0');
+        } while (/^(\d)\1{3}$/.test(pin));
+        return pin;
+      }
+
+      // =========================================================
+      // Derangement Algorithm (Fisher-Yates + Validação)
+      // =========================================================
+      function generateDerangement(names) {
+        const targets = [...names];
+        let valid = false;
+
+        while (!valid) {
+          for (let i = targets.length - 1; i > 0; i--) {
+            const j = secureRandomInt(i + 1);
+            [targets[i], targets[j]] = [targets[j], targets[i]];
+          }
+          const noSelf = targets.every((t, idx) => t !== names[idx]);
+          const allUnique = new Set(targets).size === names.length;
+          valid = noSelf && allUnique;
+        }
+
+        const pairs = {};
+        names.forEach((giver, idx) => {
+          pairs[giver] = targets[idx];
+        });
+        return pairs;
+      }
+
+      // =========================================================
+      // Real Authenticated Encryption (Web Crypto AES-256-GCM + PBKDF2)
+      // + Pure-JS Fallback se aberto fora de HTTPS (ex: file://)
+      // =========================================================
+      function hasWebCrypto() {
+        return Boolean(window.crypto && window.crypto.subtle);
+      }
+
+      async function deriveAesKey(secretText, saltBytes) {
+        const baseKey = await window.crypto.subtle.importKey(
+          'raw',
+          new TextEncoder().encode(secretText),
+          'PBKDF2',
+          false,
+          ['deriveKey']
+        );
+        return window.crypto.subtle.deriveKey(
+          {
+            name: 'PBKDF2',
+            salt: saltBytes,
+            iterations: PBKDF2_ITERATIONS,
+            hash: 'SHA-256',
+          },
+          baseKey,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      }
+
+      // Compact pure-JS SHA-256 fallback (somente quando crypto.subtle não estiver disponível)
+      function sha256Bytes(msgBytes) {
+        const K = new Uint32Array([
+          0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+          0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+          0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+          0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+          0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+          0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+          0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+          0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+        ]);
+        const l = msgBytes.length;
+        const bitLen = l * 8;
+        const padLen = ((l + 9 + 63) >> 6) << 6;
+        const buf = new Uint8Array(padLen);
+        buf.set(msgBytes);
+        buf[l] = 0x80;
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+        dv.setUint32(padLen - 4, bitLen >>> 0, false);
+
+        let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+        let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+        const w = new Uint32Array(64);
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+        for (let o = 0; o < padLen; o += 64) {
+          for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4, false);
+          for (let i = 16; i < 64; i++) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+          }
+          let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+          for (let i = 0; i < 64; i++) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const temp1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + temp1) >>> 0;
+            d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+          }
+          h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+          h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+        }
+        const out = new Uint8Array(32);
+        const odv = new DataView(out.buffer);
+        [h0, h1, h2, h3, h4, h5, h6, h7].forEach((val, idx) => odv.setUint32(idx * 4, val, false));
+        return out;
+      }
+
+      function concatBytes(...arrays) {
+        const total = arrays.reduce((acc, a) => acc + a.length, 0);
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const a of arrays) {
+          out.set(a, offset);
+          offset += a.length;
+        }
+        return out;
+      }
+
+      function fallbackDeriveKey(secretText, saltBytes) {
+        const secretBytes = new TextEncoder().encode(secretText);
+        let key = sha256Bytes(concatBytes(saltBytes, secretBytes));
+        for (let i = 0; i < 1500; i++) {
+          key = sha256Bytes(concatBytes(key, saltBytes, secretBytes));
+        }
+        return key;
+      }
+
+      function fallbackXorStream(dataBytes, keyBytes, ivBytes) {
+        const out = new Uint8Array(dataBytes.length);
+        for (let block = 0; block * 32 < dataBytes.length; block++) {
+          const ctr = new Uint8Array([block & 255, (block >> 8) & 255]);
+          const ks = sha256Bytes(concatBytes(keyBytes, ivBytes, ctr));
+          for (let j = 0; j < 32 && block * 32 + j < dataBytes.length; j++) {
+            out[block * 32 + j] = dataBytes[block * 32 + j] ^ ks[j];
+          }
+        }
+        return out;
+      }
+
+      async function encryptBlob(plaintextObj, secretText, saltBytes) {
+        const ivBytes = getRandomBytes(12);
+        const ptBytes = new TextEncoder().encode(JSON.stringify(plaintextObj));
+
+        if (hasWebCrypto()) {
+          const key = await deriveAesKey(secretText, saltBytes);
+          const ctBuffer = await window.crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv: ivBytes },
+            key,
+            ptBytes
+          );
+          return {
+            alg: 'aes',
+            iv: bytesToBase64Url(ivBytes),
+            ct: bytesToBase64Url(new Uint8Array(ctBuffer)),
+          };
+        }
+
+        const key = fallbackDeriveKey(secretText, saltBytes);
+        const cipher = fallbackXorStream(ptBytes, key, ivBytes);
+        const mac = sha256Bytes(concatBytes(key, ivBytes, cipher)).slice(0, 16);
+        return {
+          alg: 'sha',
+          iv: bytesToBase64Url(ivBytes),
+          ct: bytesToBase64Url(concatBytes(cipher, mac)),
+        };
+      }
+
+      async function decryptBlob(blob, secretText, saltBytes) {
+        const ivBytes = base64UrlToBytes(blob.iv);
+        const ctBytes = base64UrlToBytes(blob.ct);
+
+        if (blob.alg === 'aes' || !blob.alg) {
+          if (!hasWebCrypto()) throw new Error('WebCrypto indisponível');
+          const key = await deriveAesKey(secretText, saltBytes);
+          const ptBuffer = await window.crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: ivBytes },
+            key,
+            ctBytes
+          );
+          return JSON.parse(new TextDecoder().decode(new Uint8Array(ptBuffer)));
+        }
+
+        if (ctBytes.length < 17) throw new Error('Dados inválidos');
+        const cipher = ctBytes.slice(0, ctBytes.length - 16);
+        const expectedMac = ctBytes.slice(ctBytes.length - 16);
+        const key = fallbackDeriveKey(secretText, saltBytes);
+        const actualMac = sha256Bytes(concatBytes(key, ivBytes, cipher)).slice(0, 16);
+        let diff = 0;
+        for (let i = 0; i < 16; i++) diff |= expectedMac[i] ^ actualMac[i];
+        if (diff !== 0) throw new Error('Autenticação falhou');
+
+        const ptBytes = fallbackXorStream(cipher, key, ivBytes);
+        return JSON.parse(new TextDecoder().decode(ptBytes));
+      }
+
+      // =========================================================
+      // Group Draw Payload (?s=...) — ZERO PINs armazenados!
+      // =========================================================
+      async function buildEncryptedGroupToken(pairs, pins) {
+        const saltBytes = getRandomBytes(16);
+        const enc = {};
+        for (const name of PARTICIPANTS) {
+          const secret = `amigo-onca:${name}:${pins[name]}`;
+          enc[name] = await encryptBlob({ p: name, t: pairs[name] }, secret, saltBytes);
+        }
+        const payload = {
+          v: 2,
+          salt: bytesToBase64Url(saltBytes),
+          enc,
+        };
+        return { payload, encoded: encodeJsonBase64Url(payload) };
+      }
+
+      function parseAndValidateGroupToken(encoded) {
+        const data = decodeJsonBase64Url(encoded);
+        if (!data || data.v !== 2 || typeof data.salt !== 'string' || !data.enc) return null;
+        for (const name of PARTICIPANTS) {
+          const entry = data.enc[name];
+          if (!entry || typeof entry.iv !== 'string' || typeof entry.ct !== 'string') return null;
+        }
+        return data;
+      }
+
+      async function decryptParticipantEnvelope(groupPayload, participantName, enteredPin) {
+        const saltBytes = base64UrlToBytes(groupPayload.salt);
+        const secret = `amigo-onca:${participantName}:${enteredPin}`;
+        const decrypted = await decryptBlob(groupPayload.enc[participantName], secret, saltBytes);
+        if (
+          !decrypted ||
+          decrypted.p !== participantName ||
+          !PARTICIPANTS.includes(decrypted.t) ||
+          decrypted.t === participantName
+        ) {
+          throw new Error('Envelope inválido');
+        }
+        return decrypted.t;
+      }
+
+      // =========================================================
+      // Organizer Vault (?o=... & localStorage) — Somente com Senha da Organizadora
+      // =========================================================
+      async function buildOrganizerVaultToken(pins, groupEncoded, masterPassword) {
+        const saltBytes = getRandomBytes(16);
+        const blob = await encryptBlob(
+          { type: 'org-vault', pins, s: groupEncoded },
+          `org-vault:${masterPassword}`,
+          saltBytes
+        );
+        return encodeJsonBase64Url({
+          v: 1,
+          salt: bytesToBase64Url(saltBytes),
+          blob,
+        });
+      }
+
+      async function unlockOrganizerVaultToken(vaultEncoded, masterPassword) {
+        const wrapper = decodeJsonBase64Url(vaultEncoded);
+        if (!wrapper || wrapper.v !== 1 || !wrapper.salt || !wrapper.blob) {
+          throw new Error('Cofre inválido');
+        }
+        const saltBytes = base64UrlToBytes(wrapper.salt);
+        const data = await decryptBlob(wrapper.blob, `org-vault:${masterPassword}`, saltBytes);
+        if (!data || data.type !== 'org-vault' || !data.pins || !data.s) {
+          throw new Error('Cofre corrompido');
+        }
+        return data;
+      }
+
+      function saveLocalVault(vaultEncoded) {
+        try {
+          window.localStorage.setItem(STORAGE_VAULT_KEY, vaultEncoded);
+        } catch {
+          // ignora se storage bloqueado
+        }
+      }
+
+      function loadLocalVault() {
+        try {
+          return window.localStorage.getItem(STORAGE_VAULT_KEY) || '';
+        } catch {
+          return '';
+        }
+      }
+
+      // =========================================================
+      // URL Routing Helpers
+      // =========================================================
+      function getUrlParams() {
+        const q = new URLSearchParams(window.location.search);
+        const h = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        return {
+          s: q.get('s') || h.get('s') || '',
+          o: q.get('o') || h.get('o') || '',
+          admin: q.get('admin') || h.get('admin') || '',
+        };
+      }
+
+      function extractGroupParamFromInput(input) {
+        const trimmed = (input || '').trim();
+        if (!trimmed) return '';
+        try {
+          const url = new URL(trimmed);
+          const s = url.searchParams.get('s');
+          if (s) return s;
+        } catch {
+          const match = trimmed.match(/[?&#]s=([A-Za-z0-9_-]+)/);
+          if (match) return match[1];
+        }
+        return trimmed;
+      }
+
+      function getCleanBaseUrl() {
+        try {
+          const href = window.location.href;
+          if (href && !href.startsWith('about:') && !href.startsWith('blob:')) {
+            const u = new URL(href);
+            u.search = '';
+            u.hash = '';
+            return u.toString();
+          }
+        } catch {
+          // fallback
+        }
+        return '';
+      }
+
+      function buildGroupUrl(groupEncoded) {
+        const base = getCleanBaseUrl();
+        return base ? `${base}?s=${groupEncoded}` : `?s=${groupEncoded}`;
+      }
+
+      function buildVaultUrl(vaultEncoded) {
+        const base = getCleanBaseUrl();
+        return base ? `${base}?o=${vaultEncoded}` : `?o=${vaultEncoded}`;
+      }
+
+      // =========================================================
+      // Clipboard & Toast Helpers
+      // =========================================================
+      async function copyToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch {
+            // fallback
+          }
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch {
+          return false;
+        }
+      }
+
+      function showToast(message, variant = 'default') {
+        clearTimeout(toastTimer);
+        els.toast.textContent = message;
+        els.toast.className = 'toast is-visible' + (variant === 'success' ? ' is-success' : variant === 'error' ? ' is-error' : '');
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('is-visible');
+        }, 2600);
+      }
+
+      // =========================================================
+      // Status Strip & Tabs
+      // =========================================================
+      function updateStatusStrip(mode, customText = '') {
+        els.statusStrip.classList.remove('is-active', 'is-admin', 'is-error');
+        if (mode === 'active') {
+          els.statusStrip.classList.add('is-active');
+          els.statusText.textContent = customText || 'Sorteio criptografado pronto';
+        } else if (mode === 'admin') {
+          els.statusStrip.classList.add('is-admin');
+          els.statusText.textContent = customText || 'Modo exclusivo da organizadora';
+        } else if (mode === 'invalid') {
+          els.statusStrip.classList.add('is-error');
+          els.statusText.textContent = customText || 'Link inválido ou incompleto';
+        } else {
+          els.statusText.textContent = customText || 'Aguardando Link Mágico';
+        }
+      }
+
+      function switchTab(tabName) {
+        // Participantes comuns NUNCA podem abrir a aba Organizador
+        if (!isOrganizerRoute && tabName === 'organizer') {
+          tabName = 'reveal';
+        }
+
+        const isReveal = tabName === 'reveal';
+        if (!isReveal) {
+          clearSecretImmediately(false);
+        }
+
+        els.tabReveal.setAttribute('aria-selected', String(isReveal));
+        els.tabOrganizer.setAttribute('aria-selected', String(!isReveal));
+        els.panelReveal.hidden = !isReveal;
+        els.panelOrganizer.hidden = isReveal;
+
+        if (isReveal) {
+          renderRevealHome();
+        }
+      }
+
+      // =========================================================
+      // TAB 1: Modo Participante
+      // =========================================================
+      function renderParticipantCards() {
+        els.participantCards.innerHTML = '';
+        PARTICIPANTS.forEach((name) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'participant-card';
+          btn.id = `card-participant-${name.toLowerCase()}`;
+          btn.innerHTML = `
+            <span class="avatar-badge" aria-hidden="true">${name.charAt(0)}</span>
+            <span class="participant-name">${name}</span>
+            <span class="participant-cta">Abrir com PIN →</span>
+          `;
+          btn.addEventListener('click', () => openPinStep(name));
+          els.participantCards.appendChild(btn);
+        });
+      }
+
+      function renderRevealHome(invalidLink = false) {
+        els.revealEmptyView.hidden = true;
+        els.revealSelectView.hidden = true;
+        els.revealPinView.hidden = true;
+        els.revealScratchView.hidden = true;
+
+        if (!activeGroupPayload) {
+          els.revealEmptyView.hidden = false;
+          if (invalidLink) {
+            els.emptyTitle.textContent = 'Link Mágico inválido';
+            els.emptyDescription.textContent =
+              'O link parece incompleto ou alterado. Peça o Link Mágico novamente no grupo do WhatsApp.';
+          } else {
+            els.emptyTitle.textContent = 'Acesse pelo Link do WhatsApp';
+            els.emptyDescription.textContent =
+              'Para participar, abra o Link Mágico enviado pela organizadora no grupo do WhatsApp ou cole o link abaixo.';
+          }
+          return;
+        }
+
+        els.revealSelectView.hidden = false;
+      }
+
+      function openPinStep(name) {
+        selectedParticipant = name;
+        els.pinChipInitial.textContent = name.charAt(0);
+        els.pinChipName.textContent = name;
+        els.pinPromptName.textContent = name;
+
+        resetPinInputs();
+        hidePinError();
+
+        els.revealSelectView.hidden = true;
+        els.revealScratchView.hidden = true;
+        els.revealPinView.hidden = false;
+
+        setTimeout(() => els.pinDigits[0].focus(), 40);
+      }
+
+      function resetPinInputs() {
+        els.pinDigits.forEach((input) => {
+          input.value = '';
+          input.classList.remove('has-error');
+        });
+      }
+
+      function hidePinError() {
+        els.pinErrorBox.hidden = true;
+        els.pinDigits.forEach((input) => input.classList.remove('has-error'));
+      }
+
+      function showPinError(message) {
+        els.pinErrorText.textContent = message;
+        els.pinErrorBox.hidden = false;
+        els.pinDigits.forEach((input) => input.classList.add('has-error'));
+
+        els.pinInputsRow.classList.remove('shake');
+        void els.pinInputsRow.offsetWidth;
+        els.pinInputsRow.classList.add('shake');
+
+        if (navigator.vibrate) {
+          navigator.vibrate([45, 35, 45]);
+        }
+      }
+
+      function startCooldownCountdown() {
+        clearInterval(cooldownInterval);
+        const tick = () => {
+          const remaining = Math.ceil((pinCooldownUntil - Date.now()) / 1000);
+          if (remaining <= 0) {
+            clearInterval(cooldownInterval);
+            els.btnUnlockPin.disabled = false;
+            els.btnUnlockPin.textContent = '🔓 Desbloquear Meu Envelope';
+            hidePinError();
+            return;
+          }
+          els.btnUnlockPin.disabled = true;
+          els.btnUnlockPin.textContent = `⏳ Aguarde ${remaining}s...`;
+          els.pinErrorText.textContent = `Muitas tentativas incorretas! Bloqueio temporário de segurança (${remaining}s).`;
+          els.pinErrorBox.hidden = false;
+        };
+        tick();
+        cooldownInterval = setInterval(tick, 500);
+      }
+
+      async function verifyPinAndReveal(e) {
+        if (e) e.preventDefault();
+        if (!activeGroupPayload || !selectedParticipant) return;
+
+        if (Date.now() < pinCooldownUntil) {
+          startCooldownCountdown();
+          return;
+        }
+
+        const entered = els.pinDigits.map((i) => i.value).join('');
+        if (entered.length < 4) {
+          showPinError('Digite os 4 dígitos do seu PIN secreto.');
+          const firstEmpty = els.pinDigits.find((d) => !d.value);
+          if (firstEmpty) firstEmpty.focus();
+          return;
+        }
+
+        els.btnUnlockPin.disabled = true;
+        els.btnUnlockPin.textContent = '🔐 Verificando PIN...';
+
+        try {
+          const secretTarget = await decryptParticipantEnvelope(activeGroupPayload, selectedParticipant, entered);
+          failedPinAttempts = 0;
+          hidePinError();
+          els.btnUnlockPin.disabled = false;
+          els.btnUnlockPin.textContent = '🔓 Desbloquear Meu Envelope';
+          openScratchStep(selectedParticipant, secretTarget);
+        } catch {
+          failedPinAttempts++;
+          els.btnUnlockPin.disabled = false;
+          els.btnUnlockPin.textContent = '🔓 Desbloquear Meu Envelope';
+
+          if (failedPinAttempts >= 5) {
+            const penaltySec = failedPinAttempts >= 8 ? 30 : 15;
+            pinCooldownUntil = Date.now() + penaltySec * 1000;
+            startCooldownCountdown();
+          } else {
+            showPinError(`PIN incorreto para ${selectedParticipant}! Acesso bloqueado — não vale espiar o amigo dos outros.`);
+          }
+
+          setTimeout(() => {
+            resetPinInputs();
+            if (Date.now() >= pinCooldownUntil) els.pinDigits[0].focus();
+          }, 340);
+        }
+      }
+
+      function openScratchStep(participantName, secretTarget) {
+        els.secretTargetName.textContent = '';
+        els.scratchChipInitial.textContent = participantName.charAt(0);
+        els.scratchChipName.textContent = participantName;
+        els.scratchPercentLabel.textContent = '0%';
+        els.scratchProgressFill.style.width = '0%';
+        els.scratchHint.textContent = '✨ Passe o dedo ou o mouse sobre a película dourada para raspar';
+        els.scratchHint.classList.remove('is-done');
+        els.scratchCanvas.classList.remove('is-revealed');
+        els.flipCard.classList.remove('is-flipped');
+
+        scratchRevealed = false;
+        isDrawing = false;
+        lastPoint = null;
+
+        els.revealPinView.hidden = true;
+        els.revealScratchView.hidden = false;
+
+        requestAnimationFrame(() => {
+          initScratchCanvas();
+          els.secretTargetName.textContent = secretTarget;
+
+          clearTimeout(flipTimer);
+          flipTimer = setTimeout(() => {
+            els.flipCard.classList.add('is-flipped');
+          }, 140);
+        });
+      }
+
+      function clearSecretImmediately(showFeedback = true) {
+        clearTimeout(flipTimer);
+        stopConfetti();
+
+        els.secretTargetName.textContent = '';
+        els.flipCard.classList.remove('is-flipped');
+        els.scratchCanvas.classList.remove('is-revealed');
+        els.scratchPercentLabel.textContent = '0%';
+        els.scratchProgressFill.style.width = '0%';
+
+        if (scratchCtx) {
+          scratchCtx.clearRect(0, 0, els.scratchCanvas.width, els.scratchCanvas.height);
+        }
+
+        selectedParticipant = null;
+        scratchRevealed = false;
+        isDrawing = false;
+        lastPoint = null;
+        resetPinInputs();
+        hidePinError();
+
+        if (!els.panelReveal.hidden) {
+          renderRevealHome();
+        }
+        if (showFeedback) {
+          showToast('🙈 Segredo escondido com segurança!', 'success');
+        }
+      }
+
+      // =========================================================
+      // Raspadinha HTML5 Canvas
+      // =========================================================
+      function initScratchCanvas() {
+        const canvas = els.scratchCanvas;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        scratchWidth = Math.max(260, Math.round(rect.width));
+        scratchHeight = Math.max(180, Math.round(rect.height));
+
+        canvas.width = Math.round(scratchWidth * dpr);
+        canvas.height = Math.round(scratchHeight * dpr);
+
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        scratchCtx = ctx;
+
+        paintMetallicFoil(ctx, scratchWidth, scratchHeight);
+      }
+
+      function paintMetallicFoil(ctx, w, h) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, w, h);
+
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#9c5f08');
+        grad.addColorStop(0.24, '#e68f12');
+        grad.addColorStop(0.48, '#ffd269');
+        grad.addColorStop(0.72, '#ff9f1c');
+        grad.addColorStop(1, '#8c5005');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+        ctx.lineWidth = 1.5;
+        for (let x = -h; x < w + h; x += 14) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x + h * 0.75, h);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(65, 34, 0, 0.14)';
+        const spots = [
+          [0.14, 0.22, 16], [0.85, 0.2, 18], [0.2, 0.8, 17],
+          [0.84, 0.78, 15], [0.5, 0.14, 11], [0.52, 0.88, 12],
+          [0.09, 0.54, 12], [0.91, 0.5, 13],
+        ];
+        spots.forEach(([rx, ry, r]) => {
+          ctx.beginPath();
+          ctx.ellipse(w * rx, h * ry, r, r * 0.72, rx * 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 248, 225, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.restore();
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(34, 18, 0, 0.86)';
+        ctx.font = '800 22px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('RASPE AQUI', w / 2, h / 2 - 8);
+        ctx.fillStyle = 'rgba(34, 18, 0, 0.68)';
+        ctx.font = '600 13px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+        ctx.fillText('Arraste o dedo ou mouse 🐆', w / 2, h / 2 + 18);
+        ctx.restore();
+      }
+
+      function getCanvasPoint(evt) {
+        const rect = els.scratchCanvas.getBoundingClientRect();
+        return {
+          x: ((evt.clientX - rect.left) / rect.width) * scratchWidth,
+          y: ((evt.clientY - rect.top) / rect.height) * scratchHeight,
+        };
+      }
+
+      function scratchAt(from, to) {
+        if (!scratchCtx || scratchRevealed) return;
+        scratchCtx.save();
+        scratchCtx.globalCompositeOperation = 'destination-out';
+        scratchCtx.lineCap = 'round';
+        scratchCtx.lineJoin = 'round';
+        scratchCtx.lineWidth = 44;
+
+        scratchCtx.beginPath();
+        scratchCtx.moveTo(from.x, from.y);
+        scratchCtx.lineTo(to.x, to.y);
+        scratchCtx.stroke();
+
+        scratchCtx.beginPath();
+        scratchCtx.arc(to.x, to.y, 22, 0, Math.PI * 2);
+        scratchCtx.fill();
+        scratchCtx.restore();
+      }
+
+      function calculateScratchedRatio() {
+        if (!scratchCtx) return 0;
+        const { width, height } = els.scratchCanvas;
+        if (!width || !height) return 0;
+
+        const imageData = scratchCtx.getImageData(0, 0, width, height).data;
+        let cleared = 0;
+        let total = 0;
+        for (let i = 3; i < imageData.length; i += 16) {
+          total++;
+          if (imageData[i] < 128) cleared++;
+        }
+        return total > 0 ? cleared / total : 0;
+      }
+
+      function updateScratchProgress(force = false) {
+        if (scratchRevealed) return;
+        const now = performance.now();
+        if (!force && now - lastCheckTime < 110) return;
+        lastCheckTime = now;
+
+        const ratio = calculateScratchedRatio();
+        const percent = Math.min(100, Math.round(ratio * 100));
+        els.scratchPercentLabel.textContent = `${percent}%`;
+        els.scratchProgressFill.style.width = `${percent}%`;
+
+        if (ratio > 0.5) {
+          completeScratchReveal();
+        }
+      }
+
+      function completeScratchReveal() {
+        if (scratchRevealed) return;
+        scratchRevealed = true;
+        els.scratchPercentLabel.textContent = '100%';
+        els.scratchProgressFill.style.width = '100%';
+        els.scratchCanvas.classList.add('is-revealed');
+        els.scratchHint.textContent = '🎉 Revelado! Toque em "Esconder Agora" antes que alguém espie.';
+        els.scratchHint.classList.add('is-done');
+
+        if (navigator.vibrate) {
+          navigator.vibrate([30, 40, 60]);
+        }
+        launchConfetti();
+      }
+
+      function setupScratchEvents() {
+        const canvas = els.scratchCanvas;
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (scratchRevealed) return;
+          e.preventDefault();
+          canvas.setPointerCapture?.(e.pointerId);
+          isDrawing = true;
+          const pt = getCanvasPoint(e);
+          lastPoint = pt;
+          scratchAt(pt, pt);
+          updateScratchProgress(false);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!isDrawing || scratchRevealed) return;
+          e.preventDefault();
+          const pt = getCanvasPoint(e);
+          scratchAt(lastPoint || pt, pt);
+          lastPoint = pt;
+          updateScratchProgress(false);
+        });
+
+        const endStroke = () => {
+          if (!isDrawing) return;
+          isDrawing = false;
+          lastPoint = null;
+          updateScratchProgress(true);
+        };
+
+        canvas.addEventListener('pointerup', endStroke);
+        canvas.addEventListener('pointercancel', endStroke);
+      }
+
+      // =========================================================
+      // Confetti Canvas
+      // =========================================================
+      function launchConfetti() {
+        stopConfetti();
+        const canvas = els.confettiCanvas;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const colors = ['#ff9f1c', '#ffd166', '#10b981', '#34d399', '#f4f5f7', '#fbbf24'];
+        confettiParticles = Array.from({ length: 72 }, () => {
+          const angle = (Math.random() * Math.PI) / 1.4 - Math.PI / 2.8 - Math.PI / 2;
+          const speed = 5 + Math.random() * 8;
+          return {
+            x: w * (0.25 + Math.random() * 0.5),
+            y: h * 0.42 + (Math.random() * 40 - 20),
+            vx: Math.cos(angle) * speed * 0.9 + (Math.random() - 0.5) * 4,
+            vy: Math.sin(angle) * speed - Math.random() * 3,
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rotation: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.24,
+            opacity: 1,
+            shape: Math.random() > 0.35 ? 'rect' : 'circle',
+          };
+        });
+
+        const start = performance.now();
+        function frame(now) {
+          const elapsed = now - start;
+          ctx.clearRect(0, 0, w, h);
+
+          let alive = 0;
+          for (const p of confettiParticles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.22;
+            p.vx *= 0.99;
+            p.rotation += p.vRot;
+            if (elapsed > 1400) p.opacity = Math.max(0, p.opacity - 0.025);
+
+            if (p.opacity > 0.01 && p.y < h + 30) {
+              alive++;
+              ctx.save();
+              ctx.globalAlpha = p.opacity;
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.rotation);
+              ctx.fillStyle = p.color;
+              if (p.shape === 'rect') {
+                ctx.fillRect(-p.size / 2, -p.size * 0.32, p.size, p.size * 0.64);
+              } else {
+                ctx.beginPath();
+                ctx.arc(0, 0, p.size * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+          }
+
+          if (alive > 0 && elapsed < 3600) {
+            confettiAnimId = requestAnimationFrame(frame);
+          } else {
+            stopConfetti();
+          }
+        }
+
+        confettiAnimId = requestAnimationFrame(frame);
+      }
+
+      function stopConfetti() {
+        if (confettiAnimId) {
+          cancelAnimationFrame(confettiAnimId);
+          confettiAnimId = null;
+        }
+        confettiParticles = [];
+        const ctx = els.confettiCanvas.getContext('2d');
+        ctx.clearRect(0, 0, els.confettiCanvas.width, els.confettiCanvas.height);
+      }
+
+      // =========================================================
+      // TAB 2: Painel Exclusivo da Organizadora
+      // =========================================================
+      function renderOrganizerPinRows() {
+        els.orgPinList.innerHTML = '';
+        PARTICIPANTS.forEach((name) => {
+          const row = document.createElement('div');
+          row.className = 'org-pin-row';
+          row.id = `org-row-${name.toLowerCase()}`;
+          row.innerHTML = `
+            <div class="org-person">
+              <span class="mini-avatar" aria-hidden="true">${name.charAt(0)}</span>
+              <div>
+                <div class="org-person-name">${name}</div>
+                <div class="org-person-sub">PIN secreto (4 dígitos)</div>
+              </div>
+            </div>
+            <input
+              id="org-pin-${name.toLowerCase()}"
+              class="org-pin-input"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="4"
+              placeholder="0000"
+              aria-label="PIN de 4 dígitos para ${name}"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          `;
+
+          const input = row.querySelector('input');
+          input.addEventListener('input', () => {
+            input.value = input.value.replace(/\D/g, '').slice(0, 4);
+            row.classList.remove('is-invalid');
+            els.orgErrorBox.hidden = true;
+          });
+
+          els.orgPinList.appendChild(row);
+        });
+      }
+
+      function fillRandomOrganizerPins(showMessage = true) {
+        PARTICIPANTS.forEach((name) => {
+          const input = document.getElementById(`org-pin-${name.toLowerCase()}`);
+          const row = document.getElementById(`org-row-${name.toLowerCase()}`);
+          if (input) input.value = generateRandomPin();
+          if (row) row.classList.remove('is-invalid');
+        });
+        els.orgErrorBox.hidden = true;
+        if (showMessage) showToast('🎲 PINs aleatórios gerados!', 'success');
+      }
+
+      function showOrganizerLockedGate() {
+        unlockedOrganizerPins = null;
+        els.orgWorkspaceView.hidden = true;
+        els.orgShareSection.hidden = true;
+        els.dmList.innerHTML = '';
+        els.orgUnlockPassword.value = '';
+        els.orgUnlockError.hidden = true;
+        els.orgVaultLockView.hidden = false;
+      }
+
+      function showOrganizerWorkspace() {
+        els.orgVaultLockView.hidden = true;
+        els.orgWorkspaceView.hidden = false;
+      }
+
+      async function handleUnlockOrganizerVault(e) {
+        if (e) e.preventDefault();
+        const pwd = (els.orgUnlockPassword.value || '').trim();
+        if (!pwd) {
+          els.orgUnlockErrorText.textContent = 'Digite sua Senha da Organizadora.';
+          els.orgUnlockError.hidden = false;
+          return;
+        }
+
+        els.btnUnlockVault.disabled = true;
+        els.btnUnlockVault.textContent = '🔐 Destrancando cofre...';
+
+        try {
+          const vaultData = await unlockOrganizerVaultToken(lockedVaultEncoded, pwd);
+          const groupPayload = parseAndValidateGroupToken(vaultData.s);
+          if (!groupPayload) throw new Error('Link interno inválido');
+
+          activeGroupPayload = groupPayload;
+          activeGroupEncoded = vaultData.s;
+          unlockedOrganizerPins = vaultData.pins;
+          copiedParticipants = new Set();
+
+          // Preenche os campos com os PINs do cofre e mostra o painel de compartilhamento
+          els.orgMasterPassword.value = pwd;
+          PARTICIPANTS.forEach((name) => {
+            const input = document.getElementById(`org-pin-${name.toLowerCase()}`);
+            if (input && vaultData.pins[name]) input.value = vaultData.pins[name];
+          });
+
+          els.orgUnlockError.hidden = true;
+          showOrganizerWorkspace();
+          renderSharePanel(vaultData.pins, activeGroupEncoded, lockedVaultEncoded);
+          updateStatusStrip('active', 'Cofre destrancado • Sorteio ativo');
+          showToast('🔓 Cofre da Organizadora destrancado!', 'success');
+        } catch {
+          els.orgUnlockErrorText.textContent = 'Senha incorreta! Acesso exclusivo da organizadora.';
+          els.orgUnlockError.hidden = false;
+          els.orgUnlockPassword.classList.remove('shake');
+          void els.orgUnlockPassword.offsetWidth;
+          els.orgUnlockPassword.classList.add('shake');
+          els.orgUnlockPassword.value = '';
+          els.orgUnlockPassword.focus();
+        } finally {
+          els.btnUnlockVault.disabled = false;
+          els.btnUnlockVault.textContent = '🔓 Destrancar Cofre de PINs';
+        }
+      }
+
+      async function generateDrawAndLinks() {
+        const masterPwd = (els.orgMasterPassword.value || '').trim();
+        if (masterPwd.length < 4) {
+          els.orgErrorText.textContent = 'Defina uma Senha da Organizadora com pelo menos 4 caracteres para proteger os PINs.';
+          els.orgErrorBox.hidden = false;
+          els.orgMasterPassword.focus();
+          return;
+        }
+
+        const pins = {};
+        let hasInvalid = false;
+        PARTICIPANTS.forEach((name) => {
+          const input = document.getElementById(`org-pin-${name.toLowerCase()}`);
+          const row = document.getElementById(`org-row-${name.toLowerCase()}`);
+          const val = (input.value || '').trim();
+          if (!/^\d{4}$/.test(val)) {
+            row.classList.add('is-invalid');
+            hasInvalid = true;
+          } else {
+            row.classList.remove('is-invalid');
+            pins[name] = val;
+          }
+        });
+
+        if (hasInvalid) {
+          els.orgErrorText.textContent = 'Cada participante precisa de um PIN com exatamente 4 dígitos numéricos.';
+          els.orgErrorBox.hidden = false;
+          return;
+        }
+
+        els.orgErrorBox.hidden = true;
+        els.btnGenerateDraw.disabled = true;
+        els.btnGenerateDraw.textContent = '🔐 Criptografando envelopes...';
+
+        try {
+          const pairs = generateDerangement(PARTICIPANTS);
+          const { payload, encoded } = await buildEncryptedGroupToken(pairs, pins);
+          const vaultEncoded = await buildOrganizerVaultToken(pins, encoded, masterPwd);
+
+          activeGroupPayload = payload;
+          activeGroupEncoded = encoded;
+          lockedVaultEncoded = vaultEncoded;
+          unlockedOrganizerPins = pins;
+          copiedParticipants = new Set();
+
+          saveLocalVault(vaultEncoded);
+          updateStatusStrip('active', 'Sorteio criptografado gerado');
+
+          renderSharePanel(pins, encoded, vaultEncoded);
+          showToast('✨ Sorteio criptografado gerado com sucesso!', 'success');
+          els.orgShareSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch {
+          els.orgErrorText.textContent = 'Erro ao criptografar o sorteio. Tente novamente.';
+          els.orgErrorBox.hidden = false;
+        } finally {
+          els.btnGenerateDraw.disabled = false;
+          els.btnGenerateDraw.textContent = '✨ Gerar Sorteio Criptografado e Links';
+        }
+      }
+
+      function renderSharePanel(pins, groupEncoded, vaultEncoded) {
+        const groupUrl = buildGroupUrl(groupEncoded);
+        els.magicLinkPreview.textContent = groupUrl;
+        els.btnCopyMagicLink.textContent = '📋 Copiar Link do Sorteio (Grupo)';
+        els.btnCopyVaultLink.textContent = '🔐 Copiar Meu Link Privado da Organizadora';
+
+        els.dmList.innerHTML = '';
+        updateDmCounter();
+
+        PARTICIPANTS.forEach((name) => {
+          const pin = pins[name];
+          const card = document.createElement('div');
+          card.className = 'dm-card';
+          card.id = `dm-card-${name.toLowerCase()}`;
+          card.innerHTML = `
+            <div class="dm-info">
+              <span class="dm-name">${name}</span>
+              <span class="dm-pin">PIN: ${pin}</span>
+            </div>
+            <button type="button" class="copy-pill" id="btn-copy-dm-${name.toLowerCase()}">
+              📋 Copiar Nome + PIN
+            </button>
+          `;
+
+          const btn = card.querySelector('button');
+          btn.addEventListener('click', async () => {
+            const dmText =
+              `🐆 Amigo da Onça — ${name}\n` +
+              `🔑 Seu PIN secreto: ${pin}\n` +
+              `👉 Abra o Link Mágico enviado no grupo, escolha seu nome e digite este PIN para raspar e descobrir quem você tirou!`;
+            const ok = await copyToClipboard(dmText);
+            if (ok) {
+              copiedParticipants.add(name);
+              card.classList.add('is-copied');
+              btn.classList.add('copied');
+              btn.textContent = '✅ Copiado!';
+              updateDmCounter();
+              showToast(`Nome + PIN de ${name} copiado!`, 'success');
+            } else {
+              showToast('Não foi possível copiar automaticamente.', 'error');
+            }
+          });
+
+          els.dmList.appendChild(card);
+        });
+
+        els.orgShareSection.hidden = false;
+      }
+
+      function updateDmCounter() {
+        els.dmCopiedCounter.textContent = `${copiedParticipants.size}/${PARTICIPANTS.length} copiados`;
+      }
+
+      function lockOrganizerNow() {
+        if (!lockedVaultEncoded) return;
+        PARTICIPANTS.forEach((name) => {
+          const input = document.getElementById(`org-pin-${name.toLowerCase()}`);
+          if (input) input.value = '';
+        });
+        els.orgMasterPassword.value = '';
+        showOrganizerLockedGate();
+        updateStatusStrip('admin', 'Painel da organizadora trancado');
+        showToast('🔒 Painel de PINs trancado com segurança!', 'success');
+      }
+
+      // =========================================================
+      // PIN Inputs UX
+      // =========================================================
+      function setupPinInputs() {
+        els.pinDigits.forEach((input, idx) => {
+          input.addEventListener('input', () => {
+            hidePinError();
+            const cleaned = input.value.replace(/\D/g, '');
+            if (cleaned.length > 1) {
+              const chars = cleaned.slice(0, 4).split('');
+              chars.forEach((ch, i) => {
+                if (els.pinDigits[i]) els.pinDigits[i].value = ch;
+              });
+              els.pinDigits[Math.min(chars.length, 3)].focus();
+              return;
+            }
+            input.value = cleaned;
+            if (cleaned && idx < 3) els.pinDigits[idx + 1].focus();
+          });
+
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Backspace' && !input.value && idx > 0) {
+              els.pinDigits[idx - 1].value = '';
+              els.pinDigits[idx - 1].focus();
+              e.preventDefault();
+            } else if (e.key === 'ArrowLeft' && idx > 0) {
+              els.pinDigits[idx - 1].focus();
+              e.preventDefault();
+            } else if (e.key === 'ArrowRight' && idx < 3) {
+              els.pinDigits[idx + 1].focus();
+              e.preventDefault();
+            }
+          });
+
+          input.addEventListener('paste', (e) => {
+            e.preventDefault();
+            const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 4);
+            if (!pasted) return;
+            hidePinError();
+            pasted.split('').forEach((ch, i) => {
+              if (els.pinDigits[i]) els.pinDigits[i].value = ch;
+            });
+            els.pinDigits[Math.min(pasted.length, 3)].focus();
+          });
+        });
+
+        els.btnTogglePinVisibility.addEventListener('click', () => {
+          pinVisible = !pinVisible;
+          els.pinDigits.forEach((input) => {
+            input.type = pinVisible ? 'text' : 'password';
+          });
+          els.btnTogglePinVisibility.setAttribute('aria-pressed', String(pinVisible));
+          els.btnTogglePinVisibility.textContent = pinVisible ? '🙈 Ocultar dígitos' : '👁️ Mostrar dígitos';
+        });
+      }
+
+      // =========================================================
+      // Event Listeners & Bootstrapping
+      // =========================================================
+      function bindEvents() {
+        els.tabReveal.addEventListener('click', () => switchTab('reveal'));
+        els.tabOrganizer.addEventListener('click', () => switchTab('organizer'));
+        els.btnTestReveal.addEventListener('click', () => switchTab('reveal'));
+
+        els.btnLoadManual.addEventListener('click', () => {
+          const raw = extractGroupParamFromInput(els.manualLinkInput.value);
+          const parsed = parseAndValidateGroupToken(raw);
+          if (!parsed) {
+            showToast('Link ou código ?s= inválido.', 'error');
+            return;
+          }
+          activeGroupPayload = parsed;
+          activeGroupEncoded = raw;
+          updateStatusStrip('active', 'Sorteio criptografado pronto');
+          els.manualLinkInput.value = '';
+          renderRevealHome();
+          showToast('🔗 Sorteio carregado!', 'success');
+        });
+
+        els.manualLinkInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            els.btnLoadManual.click();
+          }
+        });
+
+        els.btnBackToNames.addEventListener('click', () => {
+          selectedParticipant = null;
+          resetPinInputs();
+          hidePinError();
+          renderRevealHome();
+        });
+
+        els.pinForm.addEventListener('submit', verifyPinAndReveal);
+        els.btnPanicHide.addEventListener('click', () => clearSecretImmediately(true));
+
+        els.orgUnlockForm.addEventListener('submit', handleUnlockOrganizerVault);
+        els.btnRandomPins.addEventListener('click', () => fillRandomOrganizerPins(true));
+        els.btnGenerateDraw.addEventListener('click', generateDrawAndLinks);
+        els.btnLockOrganizer.addEventListener('click', lockOrganizerNow);
+
+        els.btnCopyMagicLink.addEventListener('click', async () => {
+          if (!activeGroupEncoded) return;
+          const url = buildGroupUrl(activeGroupEncoded);
+          const whatsappMsg =
+            `🐆 *Amigo da Onça — Anna, Luana, Lara e Caio* ✨\n\n` +
+            `Clique no link abaixo, escolha o seu nome e digite o PIN secreto que eu enviei no seu privado para raspar e descobrir quem você tirou:\n${url}`;
+          const ok = await copyToClipboard(whatsappMsg);
+          if (ok) {
+            els.btnCopyMagicLink.textContent = '✅ Link do Grupo Copiado!';
+            showToast('💬 Mensagem + Link do Grupo copiados para o WhatsApp!', 'success');
+            setTimeout(() => {
+              els.btnCopyMagicLink.textContent = '📋 Copiar Link do Sorteio (Grupo)';
+            }, 2400);
+          } else {
+            showToast('Não foi possível copiar automaticamente.', 'error');
+          }
+        });
+
+        els.btnCopyVaultLink.addEventListener('click', async () => {
+          if (!lockedVaultEncoded) return;
+          const vaultUrl = buildVaultUrl(lockedVaultEncoded);
+          const ok = await copyToClipboard(vaultUrl);
+          if (ok) {
+            els.btnCopyVaultLink.textContent = '✅ Link Privado Copiado!';
+            showToast('🔐 Link Privado da Organizadora copiado! Guarde só com você.', 'success');
+            setTimeout(() => {
+              els.btnCopyVaultLink.textContent = '🔐 Copiar Meu Link Privado da Organizadora';
+            }, 2400);
+          } else {
+            showToast('Não foi possível copiar automaticamente.', 'error');
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          if (!els.revealScratchView.hidden && !scratchRevealed && els.scratchPercentLabel.textContent === '0%') {
+            initScratchCanvas();
+          }
+        });
+      }
+
+      function init() {
+        renderParticipantCards();
+        renderOrganizerPinRows();
+        fillRandomOrganizerPins(false);
+        setupPinInputs();
+        setupScratchEvents();
+        bindEvents();
+
+        const params = getUrlParams();
+        const isLocalPreview =
+          window.location.protocol === 'file:' ||
+          window.location.protocol === 'about:' ||
+          window.location.hostname === 'localhost';
+
+        // Caso 1: Link de Participante (?s=...) — Modo 100% restrito a Participante (SEM aba Organizador!)
+        if (params.s && !params.o && !params.admin) {
+          isOrganizerRoute = false;
+          els.tabBar.hidden = true;
+          const parsed = parseAndValidateGroupToken(params.s);
+          if (parsed) {
+            activeGroupPayload = parsed;
+            activeGroupEncoded = params.s;
+            updateStatusStrip('active', 'Envelopes criptografados prontos');
+            switchTab('reveal');
+          } else {
+            updateStatusStrip('invalid', 'Link do sorteio inválido');
+            switchTab('reveal');
+            renderRevealHome(true);
+          }
+          return;
+        }
+
+        // Caso 2: Link Privado do Cofre da Organizadora (?o=...)
+        if (params.o) {
+          isOrganizerRoute = true;
+          lockedVaultEncoded = params.o;
+          els.tabBar.hidden = false;
+          updateStatusStrip('admin', 'Cofre da organizadora trancado');
+          showOrganizerLockedGate();
+          switchTab('organizer');
+          return;
+        }
+
+        // Caso 3: Acesso Exclusivo da Organizadora (?admin=1 ou preview local)
+        if (params.admin === '1' || params.admin === 'true' || isLocalPreview) {
+          isOrganizerRoute = true;
+          els.tabBar.hidden = false;
+
+          const savedVault = loadLocalVault();
+          if (savedVault) {
+            lockedVaultEncoded = savedVault;
+            updateStatusStrip('admin', 'Cofre salvo detectado • Digite sua senha');
+            showOrganizerLockedGate();
+          } else {
+            updateStatusStrip('admin', 'Modo exclusivo da organizadora');
+            showOrganizerWorkspace();
+          }
+          switchTab('organizer');
+          return;
+        }
+
+        // Caso 4: URL raiz sem parâmetros (se um participante apagar ?s=...) — NÃO mostra painel Organizador!
+        isOrganizerRoute = false;
+        els.tabBar.hidden = true;
+        updateStatusStrip('empty', 'Use o Link Mágico do WhatsApp');
+        switchTab('reveal');
+        renderRevealHome(false);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
